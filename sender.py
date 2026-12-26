@@ -35,7 +35,7 @@ class DryRunSender:
         self.pin_attempts: list = []
         self._next_id = 1
 
-    async def send(self, text: str):
+    async def send(self, text: str, pin_comment_id: str = "", pin_room_id: str = ""):
         msg_id = f"dry-run-{self._next_id}"
         self._next_id += 1
         self.sent.append(text)
@@ -60,7 +60,7 @@ class TikTokLiveSender:
         self.client = client
         self.last_response = None
 
-    async def send(self, text: str):
+    async def send(self, text: str, pin_comment_id: str = "", pin_room_id: str = ""):
         # Raises ValueError if session/room missing, and
         # AuthenticatedWebSocketConnectionError if the allowlist env var
         # does not name the signing host. Let those surface in the logs.
@@ -93,8 +93,9 @@ class HelperSender:
     def __init__(self, queue=None):
         self.queue = queue if queue is not None else HELPER_QUEUE
 
-    async def send(self, text: str):
-        item_id = self.queue.put(text)
+    async def send(self, text: str, pin_comment_id: str = "", pin_room_id: str = ""):
+        item_id = self.queue.put(text, pin_comment_id=pin_comment_id,
+                                 pin_room_id=pin_room_id)
         if item_id is None:
             print(f"[helper] could not queue announcement: {text}", flush=True)
             return None
@@ -102,8 +103,11 @@ class HelperSender:
         return item_id
 
     async def pin(self, message_id, text: str) -> bool:
-        # Pinning is still manual (tap in the app); no documented API.
-        print(f"[helper] pin is manual in the app; announcement queued: {text}",
+        # The pin rides along with the queued item: the extension tries
+        # TikTok's unofficial webcast pin_comment endpoint from the live
+        # page (found in Streamerz's open-source code, 2026-12-26; they
+        # warn TikTok may reject it). Result shows in the badge/logs.
+        print(f"[helper] pin attempt rides with queued item: {text}",
               flush=True)
         return False
 

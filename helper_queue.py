@@ -45,7 +45,7 @@ class HelperQueue:
             del self._items[i]
         return len(expired)
 
-    def put(self, text, now=None):
+    def put(self, text, now=None, pin_comment_id="", pin_room_id=""):
         """Queue one announcement. Returns its id, or None if full."""
         now = time.time() if now is None else now
         with self._lock:
@@ -59,6 +59,8 @@ class HelperQueue:
                 "text": text,
                 "created_at": now,
                 "leased_until": 0.0,
+                "pin_comment_id": str(pin_comment_id or ""),
+                "pin_room_id": str(pin_room_id or ""),
             }
             return item_id
 
@@ -74,7 +76,10 @@ class HelperQueue:
             for it in ready:
                 it["leased_until"] = now + self.lease_seconds
             return [{"id": it["id"], "text": it["text"],
-                     "created_at": it["created_at"]} for it in ready]
+                     "created_at": it["created_at"],
+                     "pin_comment_id": it.get("pin_comment_id", ""),
+                     "pin_room_id": it.get("pin_room_id", "")}
+                    for it in ready]
 
     def ack(self, item_id):
         """Helper typed it: remove for good. True if it was still queued."""

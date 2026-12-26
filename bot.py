@@ -223,6 +223,9 @@ def _register_handlers(client):
             repeat_end=bool(getattr(event, "repeat_end", 1)),
             streakable=bool(getattr(gift, "streakable", False)),
             group_id=int(getattr(event, "group_id", 0) or 0),
+            msg_id=str(getattr(getattr(event, "common", None),
+                               "msg_id", "") or ""),
+            room_id=str(getattr(client, "room_id", "") or ""),
         ))
         _enqueue(ann)
         # Badge fallback: a gift also carries the sender's fan-club level.

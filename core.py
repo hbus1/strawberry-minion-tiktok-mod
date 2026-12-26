@@ -70,6 +70,9 @@ class Announcement:
     user_unique_id: str = ""
     coins: int = 0       # gift total, for gift announcements
     level: int = 0       # new fan-club level, for level-up announcements
+    pin_comment_id: str = ""  # gift notice msg_id to pin (user wants the
+                              # gift itself pinned, 2026-12-26)
+    pin_room_id: str = ""
 
 
 def gift_text(unique_id: str, gift_name: str, repeat_count: int, total_coins: int,
@@ -102,6 +105,8 @@ class GiftInput:
     repeat_end: bool = True       # True on the final event of a streak
     streakable: bool = False      # gift.type == 1
     group_id: int = 0             # streak group id, when TikTok sends one
+    msg_id: str = ""              # gift notice message id (for pinning it)
+    room_id: str = ""
 
 
 @dataclass
@@ -134,6 +139,8 @@ class ComboTracker:
             text=gift_text(g.unique_id, g.gift_name, repeat_count, total, g.display_name),
             user_unique_id=g.unique_id,
             coins=total,
+            pin_comment_id=g.msg_id,
+            pin_room_id=g.room_id,
         )
 
     def feed(self, g: GiftInput, now: float = None):
@@ -245,7 +252,9 @@ class AnnouncementQueue:
         while True:
             ann = await self._queue.get()
             try:
-                msg_id = await self.sender.send(ann.text)
+                msg_id = await self.sender.send(
+                    ann.text, pin_comment_id=ann.pin_comment_id,
+                    pin_room_id=ann.pin_room_id)
                 pinned = False
                 if msg_id is not None:
                     try:
