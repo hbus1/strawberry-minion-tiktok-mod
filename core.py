@@ -76,8 +76,10 @@ def gift_text(unique_id: str, gift_name: str, repeat_count: int, total_coins: in
               display_name: str = "") -> str:
     combo = f" x{repeat_count}" if repeat_count > 1 else ""
     who = display_name or f"@{unique_id}"
-    return (f"🍓💎 {who} just sent {gift_name}{combo} — "
-            f"{total_coins:,} coins! Thank you!")
+    # No coin amount in the announcement (user, 2026-12-26): thank them
+    # for the gift, don't announce what it cost. total_coins is still
+    # tracked internally for the threshold.
+    return f"🍓💎 {who} just sent {gift_name}{combo}! Thank you!"
 
 
 def level_text(unique_id: str, level: int, display_name: str = "") -> str:
