@@ -139,8 +139,8 @@ class ComboTracker:
             text=gift_text(g.unique_id, g.gift_name, repeat_count, total, g.display_name),
             user_unique_id=g.unique_id,
             coins=total,
-            pin_comment_id=g.msg_id,
-            pin_room_id=g.room_id,
+            # Pinning scrapped 2026-12-26 after v4-v12 attempts all
+            # failed (TikTok web signing); announcements only.
         )
 
     def feed(self, g: GiftInput, now: float = None):
