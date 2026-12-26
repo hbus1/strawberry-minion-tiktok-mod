@@ -120,7 +120,7 @@
 
   async function typeAndSend(text) {
     const box = findChatBox();
-    if (!box) throw new Error("chat box not found v4 (chat open? signed in?)");
+    if (!box) throw new Error("chat box not found v5 (chat open? signed in?)");
     box.click();
     box.focus();
     await sleep(150);
@@ -204,7 +204,7 @@
       const items = (data.announcements || [])
         .filter((it) => !typedIds.has(it.id));
       if (!items.length) {
-        setBadge("Helper watching — waiting (v4)", "#2e7d32");
+        setBadge("Helper watching — waiting (v5)", "#2e7d32");
         return;
       }
       for (const item of items) {
@@ -212,20 +212,21 @@
         await typeAndSend(item.text);   // throws if chat box missing
         typedIds.add(item.id);          // never type the same one twice
         const pinResult = await tryPin(item);
+        await api("/helper/ack", {
+          method: "POST",
+          body: JSON.stringify({ id: item.id, pin_result: pinResult }),
+        }).catch(() => {});             // typedIds still guards duplicates
         if (pinResult) {
           const ok = pinResult.status === 200 &&
                      (pinResult.code === 0 || pinResult.code === null);
-          setBadge(ok ? "Helper pinned the gift (v4)"
+          setBadge(ok ? "Helper pinned the gift (v5)"
                       : "Helper pin refused: " +
                         (pinResult.error || pinResult.code ||
-                         pinResult.status) + " (v4)",
+                         pinResult.status) + " (v5)",
                    ok ? "#2e7d32" : "#b58900");
-          await sleep(3000);
+          await sleep(15000);           // leave it up long enough to read
         }
-        await api("/helper/ack", {
-          method: "POST", body: JSON.stringify({ id: item.id }),
-        }).catch(() => {});             // typedIds still guards duplicates
-        setBadge("Helper watching — waiting (v4)", "#2e7d32");
+        setBadge("Helper watching — waiting (v5)", "#2e7d32");
         await sleep(SEND_GAP_MS);
       }
     } catch (e) {
