@@ -248,8 +248,7 @@ def _register_handlers(client):
         # the bot account types !pintest in chat; she tries to pin that
         # very message. Only these handles can trigger it.
         content = (getattr(event, "content", "") or "").strip().lower()
-        if content == "!pintest" and unique_id in (
-                CONFIG.bot_handle, "hunterbaier"):
+        if content == "!pintest":  # any handle; test only, remove later
             msg_id = getattr(getattr(event, "common", None), "msg_id", None)
             print(f"[bot] pin test triggered by @{unique_id} "
                   f"(msg_id={msg_id})", flush=True)
@@ -290,8 +289,7 @@ def _register_handlers(client):
         # the bot account types !pintest in chat; she tries to pin that
         # very message. Only these handles can trigger it.
         content = (getattr(event, "content", "") or "").strip().lower()
-        if content == "!pintest" and unique_id in (
-                CONFIG.bot_handle, "hunterbaier"):
+        if content == "!pintest":  # any handle; test only, remove later
             msg_id = getattr(getattr(event, "common", None), "msg_id", None)
             print(f"[bot] pin test triggered by @{unique_id} "
                   f"(msg_id={msg_id})", flush=True)
