@@ -33,6 +33,7 @@ combos = ComboTracker(threshold=CONFIG.gift_threshold,
                       idle_seconds=CONFIG.combo_idle_seconds)
 levels = LevelTracker()
 queue = None  # created once we have a sender (needs the connected client)
+LIVE_STATE = {"live": False, "room_id": ""}  # for helper auto-join
 
 
 # ------------------------------------------------------------- keep-alive ---
@@ -44,6 +45,7 @@ def _start_keep_alive():
 
     Helper endpoints (only when HELPER_TOKEN is set in the environment):
       GET  /helper/pending   -> {"announcements": [{id, text, created_at}]}
+      GET  /helper/status    -> {"live": bool, "room_id": str} (auto-join)
       POST /helper/ack       -> {"id": "..."} removes it after typing
     Both require the token in the X-Helper-Token header (or Bearer auth).
     Without HELPER_TOKEN the endpoints answer 404: disabled, not open.
@@ -95,6 +97,13 @@ def _start_keep_alive():
 
         def do_GET(self):
             path = self.path.split("?")[0]
+            if path == "/helper/status":
+                ok = self._authorized()
+                if ok is None:
+                    return self._json(404, {"error": "helper disabled"})
+                if not ok:
+                    return self._json(401, {"error": "bad token"})
+                return self._json(200, dict(LIVE_STATE))
             if path == "/helper/pending":
                 ok = self._authorized()
                 if ok is None:
@@ -204,11 +213,13 @@ def _register_handlers(client):
 
     @client.on(ConnectEvent)
     async def on_connect(event):
+        LIVE_STATE.update(live=True, room_id=str(client.room_id or ""))
         print(f"[bot] connected to @{CONFIG.target_handle}'s live "
               f"(room {client.room_id})", flush=True)
 
     @client.on(DisconnectEvent)
     async def on_disconnect(event):
+        LIVE_STATE.update(live=False, room_id="")
         print("[bot] disconnected from live", flush=True)
 
     @client.on(GiftEvent)
