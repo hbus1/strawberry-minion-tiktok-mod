@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><style>
+  body { font: 14px system-ui; width: 300px; padding: 12px; }
+  h1 { font-size: 15px; margin: 0 0 10px; }
+  label { display: block; margin: 10px 0 4px; font-weight: 600; }
+  input[type="text"], input[type="password"] {
+    width: 100%; box-sizing: border-box; padding: 7px; }
+  button { margin-top: 12px; padding: 8px 14px; font-weight: 600; }
+  #status { margin-top: 10px; min-height: 18px; }
+  .row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+</style></head>
+<body>
+  <h1>🍓 Strawberry Minion Helper</h1>
+  <label for="url">Bot address (Render URL)</label>
+  <input id="url" type="text" placeholder="https://strawberry-minion-tiktok-mod.onrender.com">
+  <label for="token">Helper token (the one you made up)</label>
+  <input id="token" type="password" placeholder="same token as in Render">
+  <button id="save">Save</button>
+  <div class="row">
+    <input id="paused" type="checkbox">
+    <label for="paused" style="margin:0">Pause helper (stop typing)</label>
+  </div>
+  <div id="status"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
