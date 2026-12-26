@@ -48,48 +48,80 @@
   // TikTok's web chat box is a contenteditable div (selectors change over
   // time, so try several, most specific first, then any visible editable
   // near the bottom of the page with a chat-ish placeholder).
+  // NOTE: do not use offsetParent for visibility here — TikTok positions
+  // the live chat panel with position:fixed, and fixed elements report
+  // offsetParent === null in Chrome even while plainly visible. That bug
+  // made every selector "not found" on a real live (2026-12-26).
+  const isVisible = (el) => {
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 20 || r.height < 10) return false;
+    const style = getComputedStyle(el);
+    return style.display !== "none" && style.visibility !== "hidden" &&
+           Number(style.opacity) > 0;
+  };
+
   function findChatBox() {
     const selectors = [
-      '[data-e2e="chat-input"] [contenteditable="true"]',
-      '[data-e2e="chat-input"]',
-      '[class*="ChatInput"] [contenteditable="true"]',
-      '[class*="chat-input"] [contenteditable="true"]',
-      'div[contenteditable="true"][data-placeholder*="comment" i]',
-      'div[contenteditable="true"][data-placeholder*="Say" i]',
-      'div[contenteditable="true"][aria-label*="comment" i]',
-      'div[contenteditable="true"][aria-label*="chat" i]',
+      '[data-e2e="comment-input"] [contenteditable]:not([contenteditable="false"])',
+      '[data-e2e="comment-text"] [role="textbox"][contenteditable]:not([contenteditable="false"])',
+      '[data-e2e="chat-input"] [contenteditable]:not([contenteditable="false"])',
+      '[class*="DivInputEditorContainer"] div[contenteditable]:not([contenteditable="false"])',
+      '[class*="ChatInput"] [contenteditable]:not([contenteditable="false"])',
+      '[class*="chat-input"] [contenteditable]:not([contenteditable="false"])',
+      'div[contenteditable]:not([contenteditable="false"])[data-placeholder*="comment" i]',
+      'div[contenteditable]:not([contenteditable="false"])[data-placeholder*="Say" i]',
+      'div[contenteditable]:not([contenteditable="false"])[aria-label*="comment" i]',
+      'div[contenteditable]:not([contenteditable="false"])[aria-label*="chat" i]',
     ];
     for (const sel of selectors) {
-      const el = document.querySelector(sel);
-      if (el && el.offsetParent !== null) return el;
+      for (const el of document.querySelectorAll(sel)) {
+        if (isVisible(el)) return el;
+      }
     }
-    // Fallback: visible contenteditable/input whose placeholder hints chat.
+    // Fallback: any visible editable whose placeholder hints chat, then
+    // any wide visible contenteditable in the lower half of the page
+    // (on a live page that is the chat box; the search box is an input
+    // up top and is excluded by position + type).
     const candidates = document.querySelectorAll(
-      'div[contenteditable="true"], textarea, input[type="text"]');
+      'div[contenteditable]:not([contenteditable="false"]), [role="textbox"], textarea, input[type="text"]');
+    let lowerHalf = null;
     for (const el of candidates) {
+      if (!isVisible(el)) continue;
       const hint = (el.getAttribute("data-placeholder") ||
                     el.getAttribute("placeholder") ||
                     el.getAttribute("aria-label") || "").toLowerCase();
-      if (el.offsetParent !== null &&
-          /(comment|say|chat|message)/.test(hint)) return el;
+      if (/(comment|say|chat|message)/.test(hint)) return el;
+      const r = el.getBoundingClientRect();
+      if (!lowerHalf && r.width > 100 &&
+          r.top > window.innerHeight * 0.4) lowerHalf = el;
     }
-    return null;
+    return lowerHalf;
   }
 
   function findSendButton(box) {
-    const scope = box.closest("form") || box.parentElement?.parentElement ||
-                  document;
-    const btn = scope.querySelector(
-      '[data-e2e="chat-send"], button[aria-label*="Send" i], ' +
-      '[class*="SendButton"], [class*="send-button"]');
-    return btn && btn.offsetParent !== null ? btn : null;
+    const scopes = [box.closest("form"),
+                    box.parentElement?.parentElement?.parentElement,
+                    box.parentElement?.parentElement,
+                    document];
+    for (const scope of scopes) {
+      if (!scope) continue;
+      const btn = scope.querySelector(
+        '[data-e2e="comment-post"], [data-e2e="chat-send"], ' +
+        'button[aria-label*="Send" i], [aria-label*="Post" i], ' +
+        '[class*="DivPostButton"], [class*="SendButton"], ' +
+        '[class*="send-button"]');
+      if (btn && isVisible(btn)) return btn;
+    }
+    return null;
   }
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function typeAndSend(text) {
     const box = findChatBox();
-    if (!box) throw new Error("chat box not found (chat open? signed in?)");
+    if (!box) throw new Error("chat box not found v3 (chat open? signed in?)");
+    box.click();
     box.focus();
     await sleep(150);
     if (box.isContentEditable) {
@@ -146,7 +178,7 @@
       const items = (data.announcements || [])
         .filter((it) => !typedIds.has(it.id));
       if (!items.length) {
-        setBadge("Helper watching — waiting", "#2e7d32");
+        setBadge("Helper watching — waiting (v3)", "#2e7d32");
         return;
       }
       for (const item of items) {
@@ -156,7 +188,7 @@
         await api("/helper/ack", {
           method: "POST", body: JSON.stringify({ id: item.id }),
         }).catch(() => {});             // typedIds still guards duplicates
-        setBadge("Helper watching — waiting", "#2e7d32");
+        setBadge("Helper watching — waiting (v3)", "#2e7d32");
         await sleep(SEND_GAP_MS);
       }
     } catch (e) {
