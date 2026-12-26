@@ -83,3 +83,12 @@ class HelperSenderTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PinPlumbingTests(unittest.TestCase):
+    def test_pin_ids_ride_with_item(self):
+        q = HelperQueue()
+        q.put("gift!", pin_comment_id="123", pin_room_id="456")
+        item = q.pending()[0]
+        self.assertEqual(item["pin_comment_id"], "123")
+        self.assertEqual(item["pin_room_id"], "456")
