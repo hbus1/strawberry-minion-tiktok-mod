@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: strawberry-minion-tiktok-mod
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot.py
+    envVars:
+      # Non-secret settings (safe defaults; dry-run stays ON until the
+      # test stages in the README pass).
+      - key: TARGET_HANDLE
+        value: hadesgamingx
+      - key: BOT_HANDLE
+        value: strawberry.minion4
+      - key: GIFT_THRESHOLD
+        value: "1000"
+      - key: DRY_RUN
+        value: "true"
+      - key: PIN_SECONDS
+        value: "20"
+      # Secrets: sync:false means Render asks YOU to paste the value in
+      # the dashboard. They are never in this repo and never in chat.
+      - key: TIKTOK_SESSION_ID
+        sync: false
+      - key: TIKTOK_TARGET_IDC
+        sync: false
+      - key: SIGN_API_KEY
+        sync: false
