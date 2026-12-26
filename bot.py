@@ -25,7 +25,8 @@ import asyncio
 import os
 import time
 
-from core import AnnouncementQueue, ComboTracker, Config, GiftInput, LevelTracker
+from core import (Announcement, AnnouncementQueue, ComboTracker, Config,
+                  GiftInput, LevelTracker)
 from sender import make_sender
 
 CONFIG = Config.from_env()
@@ -243,6 +244,21 @@ def _register_handlers(client):
         ))
         _enqueue(ann)
         # Badge fallback: a gift also carries the sender's fan-club level.
+        # Pin test without waiting for a 1K gift (2026-12-26): user or
+        # the bot account types !pintest in chat; she tries to pin that
+        # very message. Only these handles can trigger it.
+        content = (getattr(event, "content", "") or "").strip().lower()
+        if content == "!pintest" and unique_id in (
+                CONFIG.bot_handle, "hunterbaier"):
+            msg_id = getattr(getattr(event, "common", None), "msg_id", None)
+            print(f"[bot] pin test triggered by @{unique_id} "
+                  f"(msg_id={msg_id})", flush=True)
+            _enqueue(Announcement(
+                kind="gift", text="🍓 pin test",
+                user_unique_id=unique_id,
+                pin_comment_id=str(msg_id or ""),
+                pin_room_id=str(client.room_id or "")))
+            return
         if user_key:
             _enqueue(levels.observe_badge(user_key, unique_id, fan_level, display_name))
 
@@ -269,6 +285,21 @@ def _register_handlers(client):
             msg_id = getattr(getattr(event, "common", None), "msg_id", None)
             print(f"[bot] own message seen in chat (msg_id={msg_id}): "
                   f"{getattr(event, 'content', '')}", flush=True)
+            return
+        # Pin test without waiting for a 1K gift (2026-12-26): user or
+        # the bot account types !pintest in chat; she tries to pin that
+        # very message. Only these handles can trigger it.
+        content = (getattr(event, "content", "") or "").strip().lower()
+        if content == "!pintest" and unique_id in (
+                CONFIG.bot_handle, "hunterbaier"):
+            msg_id = getattr(getattr(event, "common", None), "msg_id", None)
+            print(f"[bot] pin test triggered by @{unique_id} "
+                  f"(msg_id={msg_id})", flush=True)
+            _enqueue(Announcement(
+                kind="gift", text="🍓 pin test",
+                user_unique_id=unique_id,
+                pin_comment_id=str(msg_id or ""),
+                pin_room_id=str(client.room_id or "")))
             return
         if user_key:
             _enqueue(levels.observe_badge(user_key, unique_id, fan_level, display_name))
