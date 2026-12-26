@@ -99,12 +99,15 @@ def _make_client():
 
 
 def _user_fields(user):
-    """(user_key, unique_id, fan_level) from a TikTokLive user object,
-    defensively: field shapes vary between library versions."""
+    """(user_key, unique_id, display_name, fan_level) from a TikTokLive
+    user object, defensively: field shapes vary between versions.
+    Announcements use the display name (nickname), not the @handle."""
     if user is None:
-        return None, "someone", None
+        return None, "someone", "someone", None
     unique_id = getattr(user, "unique_id", None) or getattr(user, "username", None) \
         or "someone"
+    display_name = getattr(user, "nickname", None) or getattr(user, "display_name", None) \
+        or unique_id
     user_key = str(getattr(user, "id", None) or unique_id)
     level = None
     info = getattr(user, "fans_club_info", None)
@@ -112,7 +115,7 @@ def _user_fields(user):
         level = getattr(info, "fans_level", None)
     if not level:
         level = getattr(user, "member_level", None)  # FANS badge level
-    return user_key, unique_id, level or None
+    return user_key, unique_id, display_name, level or None
 
 
 def _enqueue(ann):
@@ -135,11 +138,12 @@ def _register_handlers(client):
 
     @client.on(GiftEvent)
     async def on_gift(event):
-        user_key, unique_id, fan_level = _user_fields(getattr(event, "user", None))
+        user_key, unique_id, display_name, fan_level = _user_fields(getattr(event, "user", None))
         gift = getattr(event, "gift", None)
         ann = combos.feed(GiftInput(
             user_key=user_key or unique_id,
             unique_id=unique_id,
+            display_name=display_name,
             gift_id=int(getattr(event, "gift_id", 0) or 0),
             gift_name=getattr(gift, "name", None) or "a gift",
             diamond_count=int(getattr(gift, "diamond_count", 0) or 0),
@@ -151,18 +155,18 @@ def _register_handlers(client):
         _enqueue(ann)
         # Badge fallback: a gift also carries the sender's fan-club level.
         if user_key:
-            _enqueue(levels.observe_badge(user_key, unique_id, fan_level))
+            _enqueue(levels.observe_badge(user_key, unique_id, fan_level, display_name))
 
     @client.on(BarrageEvent)
     async def on_barrage(event):
         msg_type = getattr(getattr(event, "msg_type", None), "name", "") or ""
-        user_key, unique_id, _ = _user_fields(getattr(event, "user", None))
+        user_key, unique_id, display_name, _ = _user_fields(getattr(event, "user", None))
         if "FANS_LEVEL_UPGRADE" in msg_type and user_key:
             param = getattr(event, "fans_level_param", None)
             level = getattr(param, "current_grade", None) if param else None
             print(f"[bot] fan level upgrade barrage: @{unique_id} -> {level}",
                   flush=True)
-            _enqueue(levels.observe_upgrade(user_key, unique_id, int(level or 0)))
+            _enqueue(levels.observe_upgrade(user_key, unique_id, int(level or 0), display_name))
         elif msg_type:
             # Log other barrage types during testing so we learn what
             # TikTok actually sends in this room.
@@ -170,7 +174,7 @@ def _register_handlers(client):
 
     @client.on(CommentEvent)
     async def on_comment(event):
-        user_key, unique_id, fan_level = _user_fields(getattr(event, "user", None))
+        user_key, unique_id, display_name, fan_level = _user_fields(getattr(event, "user", None))
         if unique_id == CONFIG.bot_handle:
             # Our own announcement echoed back = delivery actually worked.
             msg_id = getattr(getattr(event, "common", None), "msg_id", None)
@@ -178,7 +182,7 @@ def _register_handlers(client):
                   f"{getattr(event, 'content', '')}", flush=True)
             return
         if user_key:
-            _enqueue(levels.observe_badge(user_key, unique_id, fan_level))
+            _enqueue(levels.observe_badge(user_key, unique_id, fan_level, display_name))
 
     @client.on(RoomPinEvent)
     async def on_pin(event):

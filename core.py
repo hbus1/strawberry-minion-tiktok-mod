@@ -72,14 +72,17 @@ class Announcement:
     level: int = 0       # new fan-club level, for level-up announcements
 
 
-def gift_text(unique_id: str, gift_name: str, repeat_count: int, total_coins: int) -> str:
+def gift_text(unique_id: str, gift_name: str, repeat_count: int, total_coins: int,
+              display_name: str = "") -> str:
     combo = f" x{repeat_count}" if repeat_count > 1 else ""
-    return (f"🍓💎 @{unique_id} just sent {gift_name}{combo} — "
+    who = display_name or f"@{unique_id}"
+    return (f"🍓💎 {who} just sent {gift_name}{combo} — "
             f"{total_coins:,} coins! Thank you!")
 
 
-def level_text(unique_id: str, level: int) -> str:
-    return f"🍓❤️ @{unique_id} just hit Heart Me level {level}! Thank you for the love!"
+def level_text(unique_id: str, level: int, display_name: str = "") -> str:
+    who = display_name or f"@{unique_id}"
+    return f"🍓❤️ {who} just hit Heart Me level {level}! Thank you for the love!"
 
 
 # -------------------------------------------------------------- gift combos --
@@ -89,6 +92,7 @@ class GiftInput:
     """One gift event, flattened from TikTokLive's GiftEvent by bot.py."""
     user_key: str                 # stable id for the sender (user id or handle)
     unique_id: str                # @handle of the sender
+    display_name: str = ""        # display name shown in announcements
     gift_id: int = 0
     gift_name: str = "a gift"
     diamond_count: int = 0        # coins per single gift
@@ -125,7 +129,7 @@ class ComboTracker:
             return None
         return Announcement(
             kind="gift",
-            text=gift_text(g.unique_id, g.gift_name, repeat_count, total),
+            text=gift_text(g.unique_id, g.gift_name, repeat_count, total, g.display_name),
             user_unique_id=g.unique_id,
             coins=total,
         )
@@ -183,7 +187,7 @@ class LevelTracker:
         self._known: dict = {}       # user_key -> last known level
         self._announced: dict = {}   # user_key -> highest level announced
 
-    def observe_upgrade(self, user_key: str, unique_id: str, level: int):
+    def observe_upgrade(self, user_key: str, unique_id: str, level: int, display_name: str = ""):
         """FANS_LEVEL_UPGRADE barrage: exact new level. Announce it once."""
         if not level or level <= 0:
             return None
@@ -191,10 +195,10 @@ class LevelTracker:
         if self._announced.get(user_key, 0) >= level:
             return None  # badge fallback already announced this level
         self._announced[user_key] = level
-        return Announcement(kind="level_up", text=level_text(unique_id, level),
+        return Announcement(kind="level_up", text=level_text(unique_id, level, display_name),
                             user_unique_id=unique_id, level=level)
 
-    def observe_badge(self, user_key: str, unique_id: str, level):
+    def observe_badge(self, user_key: str, unique_id: str, level, display_name: str = ""):
         """Badge level seen on a chat/gift. First sight = baseline (no
         announcement, they may have been that level for ages); a later
         increase = they leveled up, announce it."""
@@ -207,7 +211,7 @@ class LevelTracker:
         if self._announced.get(user_key, 0) >= level:
             return None
         self._announced[user_key] = level
-        return Announcement(kind="level_up", text=level_text(unique_id, level),
+        return Announcement(kind="level_up", text=level_text(unique_id, level, display_name),
                             user_unique_id=unique_id, level=level)
 
 
