@@ -123,6 +123,9 @@ def _start_keep_alive():
             ids = data.get("ids") or ([data["id"]] if data.get("id") else [])
             acked = [i for i in ids if HELPER_QUEUE.ack(str(i))]
             print(f"[helper] acked {len(acked)} announcement(s)", flush=True)
+            if data.get("pin_result") is not None:
+                print(f"[helper] pin result: {data['pin_result']}",
+                      flush=True)
             return self._json(200, {"acked": acked})
 
         def log_message(self, *args):
