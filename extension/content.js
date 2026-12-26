@@ -120,7 +120,7 @@
 
   async function typeAndSend(text) {
     const box = findChatBox();
-    if (!box) throw new Error("chat box not found v6 (chat open? signed in?)");
+    if (!box) throw new Error("chat box not found v10 (chat open? signed in?)");
     box.click();
     box.focus();
     await sleep(150);
@@ -155,7 +155,44 @@
   // Ask the page script (MAIN world, TikTok-signed fetch) to pin the gift
   // notice itself via the unofficial pin_comment endpoint. Best effort:
   // failure just shows in the badge, the announcement still posted.
-  function tryPin(item) {
+  function pinParams(roomId) {
+    const urls = performance.getEntriesByType("resource")
+      .map((e) => e.name)
+      .filter((u) => u.includes("device_id=") && u.includes("aid="));
+    const best = urls.filter((u) => u.includes("webcast")).pop() ||
+                 urls.pop();
+    if (!best) return null;
+    const params = Object.fromEntries(new URL(best).searchParams);
+    params.room_id = roomId;
+    return Object.keys(params).sort()
+      .map((k) => k + "=" + encodeURIComponent(params[k])).join("&");
+  }
+
+  async function tryPin(item) {
+    if (!item.pin_comment_id || !item.pin_room_id) return null;
+    const page = await tryPinInPage(item);
+    const out = { page: page || null };
+    if (page && page.signedUrl) {
+      try {
+        out.background = await chrome.runtime.sendMessage({
+          strawberryPinBg: true, url: page.signedUrl,
+          commentId: item.pin_comment_id, roomId: item.pin_room_id,
+        });
+      } catch (e) {
+        out.background = { error: String(e && e.message || e) };
+      }
+    }
+    // Badge success only on a real code 0; no-cors sent = "check pin"
+    const bg = out.background;
+    if (bg && bg.status === 200 && bg.code === 0)
+      return { status: 200, code: 0, detail: out };
+    const sent = page && page.attempts &&
+      page.attempts.some((a) => a.via === "page-nocors" && !a.error);
+    if (sent) return { status: 0, code: "sent-unverified", detail: out };
+    return { error: JSON.stringify(out).slice(0, 300), detail: out };
+  }
+
+  function tryPinInPage(item) {
     return new Promise((resolve) => {
       if (!item.pin_comment_id || !item.pin_room_id) return resolve(null);
       const id = item.id + "-pin";
@@ -204,7 +241,7 @@
       const items = (data.announcements || [])
         .filter((it) => !typedIds.has(it.id));
       if (!items.length) {
-        setBadge("Helper watching — waiting (v6)", "#2e7d32");
+        setBadge("Helper watching — waiting (v10)", "#2e7d32");
         return;
       }
       for (const item of items) {
@@ -217,16 +254,17 @@
           body: JSON.stringify({ id: item.id, pin_result: pinResult }),
         }).catch(() => {});             // typedIds still guards duplicates
         if (pinResult) {
-          const ok = pinResult.status === 200 &&
-                     (pinResult.code === 0 || pinResult.code === null);
-          setBadge(ok ? "Helper pinned the gift (v6)"
+          const ok = pinResult.status === 200 && pinResult.code === 0;
+          const maybe = pinResult.code === "sent-unverified";
+          setBadge(ok ? "Helper pinned the gift (v10)"
+                      : maybe ? "Helper pin sent — check the pin (v10)"
                       : "Helper pin refused: " +
                         (pinResult.error || pinResult.code ||
-                         pinResult.status) + " (v6)",
+                         pinResult.status) + " (v10)",
                    ok ? "#2e7d32" : "#b58900");
           await sleep(15000);           // leave it up long enough to read
         }
-        setBadge("Helper watching — waiting (v6)", "#2e7d32");
+        setBadge("Helper watching — waiting (v10)", "#2e7d32");
         await sleep(SEND_GAP_MS);
       }
     } catch (e) {
@@ -256,14 +294,14 @@
     }
     if (status.live && !isLivePage()) {
       lastNav = Date.now();
-      setBadge("Helper joining Hades' live… (v6)", "#1565c0");
+      setBadge("Helper joining Hades' live… (v10)", "#1565c0");
       location.href = LIVE_URL;
     } else if (!status.live && isLivePage()) {
       lastNav = Date.now();
-      setBadge("Helper waiting for Hades… (v6)", "#666");
+      setBadge("Helper waiting for Hades… (v10)", "#666");
       location.href = WAIT_URL;
     } else if (!status.live) {
-      setBadge("Helper waiting for Hades… (v6)", "#666");
+      setBadge("Helper waiting for Hades… (v10)", "#666");
     }
   }
   setInterval(autoJoin, 15000);
