@@ -120,7 +120,7 @@
 
   async function typeAndSend(text) {
     const box = findChatBox();
-    if (!box) throw new Error("chat box not found v5 (chat open? signed in?)");
+    if (!box) throw new Error("chat box not found v6 (chat open? signed in?)");
     box.click();
     box.focus();
     await sleep(150);
@@ -204,7 +204,7 @@
       const items = (data.announcements || [])
         .filter((it) => !typedIds.has(it.id));
       if (!items.length) {
-        setBadge("Helper watching — waiting (v5)", "#2e7d32");
+        setBadge("Helper watching — waiting (v6)", "#2e7d32");
         return;
       }
       for (const item of items) {
@@ -219,14 +219,14 @@
         if (pinResult) {
           const ok = pinResult.status === 200 &&
                      (pinResult.code === 0 || pinResult.code === null);
-          setBadge(ok ? "Helper pinned the gift (v5)"
+          setBadge(ok ? "Helper pinned the gift (v6)"
                       : "Helper pin refused: " +
                         (pinResult.error || pinResult.code ||
-                         pinResult.status) + " (v5)",
+                         pinResult.status) + " (v6)",
                    ok ? "#2e7d32" : "#b58900");
           await sleep(15000);           // leave it up long enough to read
         }
-        setBadge("Helper watching — waiting (v5)", "#2e7d32");
+        setBadge("Helper watching — waiting (v6)", "#2e7d32");
         await sleep(SEND_GAP_MS);
       }
     } catch (e) {
@@ -237,6 +237,37 @@
       busy = false;
     }
   }
+
+  // ------------------------------------------------------------- auto-join
+  // She runs unattended: park this tab on Hades' profile, and when the
+  // bot says he is live, jump into the live by herself. When it ends,
+  // go back to waiting. PC stays on, user does not have to be awake.
+  const LIVE_URL = "https://www.tiktok.com/@hadesgamingx/live";
+  const WAIT_URL = "https://www.tiktok.com/@hadesgamingx";
+  let lastNav = 0;
+  async function autoJoin() {
+    if (settings.paused || !settings.renderUrl || !settings.token) return;
+    if (Date.now() - lastNav < 20000) return;  // let pages settle
+    let status;
+    try {
+      status = await api("/helper/status");
+    } catch (e) {
+      return;  // bot unreachable (deploying?): try again next tick
+    }
+    if (status.live && !isLivePage()) {
+      lastNav = Date.now();
+      setBadge("Helper joining Hades' live… (v6)", "#1565c0");
+      location.href = LIVE_URL;
+    } else if (!status.live && isLivePage()) {
+      lastNav = Date.now();
+      setBadge("Helper waiting for Hades… (v6)", "#666");
+      location.href = WAIT_URL;
+    } else if (!status.live) {
+      setBadge("Helper waiting for Hades… (v6)", "#666");
+    }
+  }
+  setInterval(autoJoin, 15000);
+  setTimeout(autoJoin, 3000);
 
   setInterval(poll, POLL_MS);
   poll();

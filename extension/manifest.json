@@ -9,7 +9,7 @@
         "content.js"
       ],
       "matches": [
-        "https://www.tiktok.com/@*/live*"
+        "https://www.tiktok.com/@hadesgamingx*"
       ],
       "run_at": "document_idle"
     },
@@ -18,7 +18,7 @@
         "page.js"
       ],
       "matches": [
-        "https://www.tiktok.com/@*/live*"
+        "https://www.tiktok.com/@hadesgamingx*"
       ],
       "run_at": "document_idle",
       "world": "MAIN"
@@ -33,7 +33,11 @@
   "manifest_version": 3,
   "name": "Strawberry Minion Helper",
   "permissions": [
+    "power",
     "storage"
   ],
-  "version": "1.1.0"
+  "version": "1.2.0",
+  "background": {
+    "service_worker": "background.js"
+  }
 }
