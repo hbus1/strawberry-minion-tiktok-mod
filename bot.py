@@ -40,18 +40,90 @@ queue = None  # created once we have a sender (needs the connected client)
 # UptimeRobot pings it (HEAD or GET) so the service doesn't sleep.
 
 def _start_keep_alive():
+    """Keep-alive page for UptimeRobot + the PC-helper queue endpoints.
+
+    Helper endpoints (only when HELPER_TOKEN is set in the environment):
+      GET  /helper/pending   -> {"announcements": [{id, text, created_at}]}
+      POST /helper/ack       -> {"id": "..."} removes it after typing
+    Both require the token in the X-Helper-Token header (or Bearer auth).
+    Without HELPER_TOKEN the endpoints answer 404: disabled, not open.
+    """
+    import hmac
+    import json
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
 
+    from helper_queue import HELPER_QUEUE
+
     class Handler(BaseHTTPRequestHandler):
+        def _cors(self):
+            # The extension's content script fetches cross-origin from
+            # tiktok.com; the token is the actual lock, CORS just lets the
+            # browser make the request at all.
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Headers",
+                             "Content-Type, X-Helper-Token, Authorization")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+
+        def _json(self, code, obj):
+            body = json.dumps(obj).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self._cors()
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _authorized(self):
+            token = os.environ.get("HELPER_TOKEN") or ""
+            if not token:
+                return None  # endpoint disabled
+            given = self.headers.get("X-Helper-Token") or ""
+            auth = self.headers.get("Authorization") or ""
+            if auth.lower().startswith("bearer "):
+                given = auth[7:].strip()
+            return hmac.compare_digest(given, token)
+
+        def do_OPTIONS(self):
+            self.send_response(204)
+            self._cors()
+            self.end_headers()
+
         def do_HEAD(self):
             self.send_response(200)
             self.end_headers()
 
         def do_GET(self):
+            path = self.path.split("?")[0]
+            if path == "/helper/pending":
+                ok = self._authorized()
+                if ok is None:
+                    return self._json(404, {"error": "helper disabled"})
+                if not ok:
+                    return self._json(401, {"error": "bad token"})
+                return self._json(200, {"announcements": HELPER_QUEUE.pending()})
             self.send_response(200)
             self.end_headers()
             self.wfile.write(b"Strawberry Minion TikTok mod bot is running.")
+
+        def do_POST(self):
+            path = self.path.split("?")[0]
+            if path != "/helper/ack":
+                return self._json(404, {"error": "not found"})
+            ok = self._authorized()
+            if ok is None:
+                return self._json(404, {"error": "helper disabled"})
+            if not ok:
+                return self._json(401, {"error": "bad token"})
+            try:
+                length = min(int(self.headers.get("Content-Length") or 0), 4096)
+                data = json.loads(self.rfile.read(length) or b"{}")
+            except Exception:
+                return self._json(400, {"error": "bad json"})
+            ids = data.get("ids") or ([data["id"]] if data.get("id") else [])
+            acked = [i for i in ids if HELPER_QUEUE.ack(str(i))]
+            print(f"[helper] acked {len(acked)} announcement(s)", flush=True)
+            return self._json(200, {"acked": acked})
 
         def log_message(self, *args):
             pass

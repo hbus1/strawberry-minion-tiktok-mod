@@ -24,6 +24,8 @@ are present in the environment.
 
 import os
 
+from helper_queue import HELPER_QUEUE
+
 
 class DryRunSender:
     """Logs announcements instead of posting them. Safe default."""
@@ -83,12 +85,41 @@ class TikTokLiveSender:
         return False
 
 
+class HelperSender:
+    """Free route: queue the announcement for the PC Chrome extension,
+    which types it into TikTok's web chat box as @strawberry.minion4.
+    No EulerStream send (that is the paid add-on that returned 401)."""
+
+    def __init__(self, queue=None):
+        self.queue = queue if queue is not None else HELPER_QUEUE
+
+    async def send(self, text: str):
+        item_id = self.queue.put(text)
+        if item_id is None:
+            print(f"[helper] could not queue announcement: {text}", flush=True)
+            return None
+        print(f"[helper] queued for PC helper ({item_id}): {text}", flush=True)
+        return item_id
+
+    async def pin(self, message_id, text: str) -> bool:
+        # Pinning is still manual (tap in the app); no documented API.
+        print(f"[helper] pin is manual in the app; announcement queued: {text}",
+              flush=True)
+        return False
+
+
 def make_sender(config, client=None):
-    """Dry-run unless explicitly disabled AND cookies are in the env."""
+    """Dry-run unless explicitly disabled. Live mode prefers the free PC
+    helper when HELPER_TOKEN is set; otherwise the EulerStream sender
+    (needs cookies, and a paid plan to actually post)."""
     if config.dry_run:
         print("[sender] DRY_RUN is on: announcements will only be logged.",
               flush=True)
         return DryRunSender()
+    if os.environ.get("HELPER_TOKEN"):
+        print("[sender] LIVE MODE (free PC helper): announcements queue for "
+              "the Chrome extension to type. Pin step is manual.", flush=True)
+        return HelperSender()
     missing = [name for name in (config.session_id_env, config.target_idc_env)
                if not os.environ.get(name)]
     if missing:

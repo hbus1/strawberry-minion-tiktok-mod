@@ -30,6 +30,19 @@ TikTok bot API. TikTok could flag the spare account — that's exactly why it
 runs on @strawberry.minion4 and not anyone's main account. Keep announcements
 rare (the 1K threshold helps); spamming chat can get an account suspended.
 
+## 🆓 Free PC helper (added 2026-12-26)
+
+Live test result: EulerStream `send_room_chat` returns **401 on the free
+key** — sending chat is their paid add-on (~$100/mo). The user will not pay,
+so announcements now go through a free Chrome extension on the user's PC
+(`extension/`, setup in `README-HELPER.md`): when `HELPER_TOKEN` is set and
+dry-run is off, the bot queues announcements (`helper_queue.py`, 2-minute
+expiry, lease + ack so nothing double-posts) and serves them token-protected
+at `/helper/pending` + `/helper/ack`; the extension, signed in as
+@strawberry.minion4 in the live, types them into TikTok's web chat box.
+Pinning remains manual in the app. Chat-box selectors are unverified until
+the first live test with the helper.
+
 ## How it works
 
 - `core.py` — pure logic, no TikTok imports: combo tracking (wait for

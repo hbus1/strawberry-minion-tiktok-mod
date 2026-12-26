@@ -26,3 +26,5 @@ services:
         sync: false
       - key: SIGN_API_KEY
         sync: false
+      - key: HELPER_TOKEN
+        sync: false
