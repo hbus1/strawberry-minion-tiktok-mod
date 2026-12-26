@@ -120,7 +120,7 @@
 
   async function typeAndSend(text) {
     const box = findChatBox();
-    if (!box) throw new Error("chat box not found v3 (chat open? signed in?)");
+    if (!box) throw new Error("chat box not found v4 (chat open? signed in?)");
     box.click();
     box.focus();
     await sleep(150);
@@ -151,6 +151,32 @@
     await sleep(400);
   }
 
+  // ------------------------------------------------------------ pin attempt
+  // Ask the page script (MAIN world, TikTok-signed fetch) to pin the gift
+  // notice itself via the unofficial pin_comment endpoint. Best effort:
+  // failure just shows in the badge, the announcement still posted.
+  function tryPin(item) {
+    return new Promise((resolve) => {
+      if (!item.pin_comment_id || !item.pin_room_id) return resolve(null);
+      const id = item.id + "-pin";
+      const timer = setTimeout(() => {
+        window.removeEventListener("message", onMsg);
+        resolve({ error: "pin timed out" });
+      }, 8000);
+      function onMsg(e) {
+        if (e.source !== window || !e.data ||
+            e.data.strawberryPinResult !== true || e.data.id !== id) return;
+        clearTimeout(timer);
+        window.removeEventListener("message", onMsg);
+        resolve(e.data.result);
+      }
+      window.addEventListener("message", onMsg);
+      window.postMessage({ strawberryPin: true, id,
+                           commentId: item.pin_comment_id,
+                           roomId: item.pin_room_id }, "*");
+    });
+  }
+
   // ----------------------------------------------------------------- queue
   async function api(path, options = {}) {
     const res = await fetch(settings.renderUrl + path, {
@@ -178,17 +204,28 @@
       const items = (data.announcements || [])
         .filter((it) => !typedIds.has(it.id));
       if (!items.length) {
-        setBadge("Helper watching — waiting (v3)", "#2e7d32");
+        setBadge("Helper watching — waiting (v4)", "#2e7d32");
         return;
       }
       for (const item of items) {
         setBadge("Helper typing announcement…", "#1565c0");
         await typeAndSend(item.text);   // throws if chat box missing
         typedIds.add(item.id);          // never type the same one twice
+        const pinResult = await tryPin(item);
+        if (pinResult) {
+          const ok = pinResult.status === 200 &&
+                     (pinResult.code === 0 || pinResult.code === null);
+          setBadge(ok ? "Helper pinned the gift (v4)"
+                      : "Helper pin refused: " +
+                        (pinResult.error || pinResult.code ||
+                         pinResult.status) + " (v4)",
+                   ok ? "#2e7d32" : "#b58900");
+          await sleep(3000);
+        }
         await api("/helper/ack", {
           method: "POST", body: JSON.stringify({ id: item.id }),
         }).catch(() => {});             // typedIds still guards duplicates
-        setBadge("Helper watching — waiting (v3)", "#2e7d32");
+        setBadge("Helper watching — waiting (v4)", "#2e7d32");
         await sleep(SEND_GAP_MS);
       }
     } catch (e) {
